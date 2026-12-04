@@ -729,6 +729,7 @@ function catBudget(c){return c.subs.reduce(function(a,s){return a+(Number(s.budg
 function spentBySub(m){var o={};monthTx(m).forEach(function(t){if(t.kind!=='belanja')return;var k=t.catId+'|'+t.subId;o[k]=(o[k]||0)+t.amount});return o}
 function spentByCat(m){var o={};monthTx(m).forEach(function(t){if(t.kind!=='belanja')return;var k=t.catId||'';o[k]=(o[k]||0)+t.amount});return o}
 function acctExists(id){return !!id&&(S.core.accts||[]).some(function(a){return a.id===id})}
+function acctOfGoal(g){var a=g&&acctExists(g.acctId)?S.core.accts.find(function(x){return x.id===g.acctId}):null;return a||{id:'',name:'Umum',color:'c5'}}
 function acctList(){
  var l=(S.core.accts||[]).slice(),orphan=S.core.goals.some(function(g){return !acctExists(g.acctId)});
  if(orphan||!l.length)l.push({id:'',name:'Umum',color:'c5',pat:0,virt:true});
@@ -934,8 +935,8 @@ function viewSav(){
  var cur='';
  list.slice(0,80).forEach(function(s){
   if(s.date!==cur){cur=s.date;h+='<div class="day">'+dayLabel(cur)+'</div>'}
-  var g=findGoal(s.goalId)||{name:'Tanpa matlamat',color:'c5'},masuk=s.kind==='masuk';
-  h+='<button type="button" class="row" data-act="edit-sav" data-id="'+s.id+'" style="--cc:var(--'+g.color+')"><span class="cicon">'+ic(masuk?'down':'up',20)+'</span><span><span class="t">'+esc(g.name)+'</span><span class="s">'+(masuk?'Masuk':'Keluar')+(s.note?' · '+esc(s.note):'')+'</span></span><span class="amt'+(masuk?' in':'')+'">'+(masuk?'+':'-')+money(s.amount)+'</span></button>';
+  var g=findGoal(s.goalId)||{name:'Tanpa matlamat',color:'c5'},ac=findGoal(s.goalId)?acctOfGoal(g):{name:'Tanpa akaun',color:'c5'},masuk=s.kind==='masuk';
+  h+='<button type="button" class="row" data-act="edit-sav" data-id="'+s.id+'" style="--cc:var(--'+ac.color+')"><span class="cicon">'+ic(masuk?'down':'up',20)+'</span><span><span class="t">'+esc(ac.name)+'</span><span class="s">'+(masuk?'Masuk ke akaun':'Keluar dari akaun')+' · '+esc(g.name)+(s.note?' · '+esc(s.note):'')+'</span></span><span class="amt'+(masuk?' in':'')+'">'+(masuk?'+':'-')+money(s.amount)+'</span></button>';
  });
  if(list.length>80)h+='<div class="empty">Menunjukkan 80 rekod terkini.</div>';
  return h+'</section></div>';
@@ -1214,7 +1215,8 @@ function csvCell(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace
 function exportCsv(){
  var rows=[['Jenis','Tarikh','Kategori','Sub-kategori / Matlamat','Jumlah','Kaedah','Catatan','Bulan bajet']];
  S.tx.slice().sort(sortTx).forEach(function(t){var c=t.kind==='pendapatan'?null:catOf(t),sb=t.kind==='pendapatan'?null:findSub(t.catId,t.subId,effMonth(t));rows.push([t.kind==='pendapatan'?'Pendapatan':'Belanja',t.date,c?c.name:'',sb?sb.name:(t.sn||''),t.amount,t.method,t.note,t.kind==='belanja'?(t.bm||monthOf(t.date)):''])});
- S.sav.slice().sort(sortTx).forEach(function(s){var g=findGoal(s.goalId);rows.push([s.kind==='masuk'?'Simpanan masuk':'Simpanan keluar',s.date,'Simpanan',g?g.name:'',s.amount,'',s.note,''])});
+ S.sav.slice().sort(sortTx).forEach(function(s){var g=findGoal(s.goalId);rows.push([s.kind==='masuk'?'Simpanan masuk':'Simpanan keluar',s.date,'Simpanan',g?g.name:'',s.amount,'',s.note,'',g?acctOfGoal(g).name:''])});
+ rows.forEach(function(r,i){if(r.length<9)r.push(i===0?'Akaun':'')});
  var csv='﻿'+rows.map(function(r){return r.map(csvCell).join(',')}).join('\n');
  try{
   var blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');

@@ -251,6 +251,24 @@ button{cursor:pointer}
 .goalcard .gn{font-weight:700;overflow-wrap:anywhere}
 .goalcard .gb{font-family:var(--font-display);font-weight:700;font-size:1.25rem}
 .goalcard .gs{font-size:.75rem;color:var(--ink-2);display:flex;justify-content:space-between;gap:8px}
+.pie-wrap{display:grid;gap:14px;justify-items:center}
+.pie-wrap svg{width:min(100%,300px);height:auto;overflow:visible}
+.pie-wrap .sl{cursor:pointer;stroke:var(--surface);stroke-width:2.5;transition:transform .15s;transform-box:fill-box;transform-origin:center}
+.pie-wrap .sl:hover,.pie-wrap .sl:focus-visible{transform:scale(1.04)}
+.pie-wrap .sl:focus{outline:none}
+.pie-wrap text{pointer-events:none;font-family:var(--font-display);font-weight:700;font-size:13px;fill:#fff;paint-order:stroke;stroke:rgba(0,0,0,.28);stroke-width:2.5px}
+.pie-leg{display:grid;gap:6px;width:100%}
+.pie-leg button{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;text-align:left;background:transparent;border:0;padding:6px 4px;border-radius:12px;color:inherit}
+.pie-leg button:hover{background:var(--surface-2)}
+.pie-leg i{width:12px;height:12px;border-radius:4px;background:var(--cc)}
+.pie-leg .pn{font-weight:600;overflow-wrap:anywhere}
+.pie-leg .pv{font-size:.8125rem;color:var(--ink-2);white-space:nowrap}
+.pie-leg .pv b{color:var(--ink)}
+.pie-leg .over{color:var(--danger,#B3402B);font-weight:700}
+.subp{display:grid;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.subp .gt{display:flex;justify-content:space-between;gap:8px}
+.subp .gn{font-weight:700;overflow-wrap:anywhere}
+.subp .gs{display:flex;justify-content:space-between;gap:8px;font-size:.75rem;color:var(--ink-2);flex-wrap:wrap}
 .acct-track{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 12px;margin:0 -2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .acct-track::-webkit-scrollbar{display:none}
 .acard{--base:linear-gradient(145deg,rgba(255,255,255,.14),rgba(0,0,0,.42));flex:0 0 min(86%,440px);scroll-snap-align:center;position:relative;border-radius:26px;padding:18px 20px;min-height:216px;color:#fff;overflow:hidden;text-align:left;cursor:pointer;box-shadow:0 14px 28px -14px rgba(0,0,0,.55);background-color:var(--cc);background-size:cover;background-position:center;display:flex;flex-direction:column;justify-content:space-between;gap:12px;transition:transform .15s}
@@ -872,6 +890,7 @@ function viewFin(){
   var chips='<button type="button" class="chip" data-act="fin-filter" data-v="all" aria-pressed="'+(S.finFilter==='all')+'">Semua</button>';
   planFor(m).cats.forEach(function(c){chips+='<button type="button" class="chip" data-act="fin-filter" data-v="'+c.id+'" aria-pressed="'+(S.finFilter===c.id)+'">'+esc(c.name)+'</button>'});
   chips+='<button type="button" class="chip" data-act="fin-filter" data-v="_in" aria-pressed="'+(S.finFilter==='_in')+'">Pendapatan</button>';
+  h+=pieCard(m);
   h+='<section class="card"><div class="filters"><div class="searchbox">'+ic('search',18)+'<input class="in" id="finq" type="search" placeholder="Cari catatan, kategori atau kaedah" value="'+esc(S.finQ)+'" aria-label="Cari rekod"></div><div class="chips">'+chips+'</div></div><div id="txlist">'+txListHtml()+'</div></section>';
  }else h+=budgetView();
  return h+'</div>';
@@ -889,6 +908,25 @@ function txListHtml(){
  var h='',cur='';
  list.forEach(function(t){if(t.date!==cur){cur=t.date;h+='<div class="day">'+dayLabel(cur)+'</div>'}h+=txRow(t)});
  return h;
+}
+function pieCard(m){
+ var pl=planFor(m),byC=spentByCat(m),cats=pl.cats.map(function(c){return {c:c,b:catBudget(c),sp:byC[c.id]||0}}).filter(function(x){return x.b>0}),tot=cats.reduce(function(a,x){return a+x.b},0);
+ if(!cats.length)return '';
+ var R=100,cx=110,cy=110,a0=-Math.PI/2,sv='<svg viewBox="0 0 220 220" role="group" aria-label="Carta pie bajet mengikut kategori '+esc(mLabel(m))+'">';
+ function pt(a){return (cx+R*Math.cos(a)).toFixed(2)+' '+(cy+R*Math.sin(a)).toFixed(2)}
+ var lab='';
+ cats.forEach(function(x){
+  var f=x.b/tot,a1=a0+f*Math.PI*2*(f>=0.9999?0.9999:1),large=f>0.5?1:0,pcnt=Math.round(f*100);
+  var d=cats.length===1?'M'+cx+' '+(cy-R)+'A'+R+' '+R+' 0 1 1 '+(cx-0.01)+' '+(cy-R)+'Z':'M'+cx+' '+cy+'L'+pt(a0)+'A'+R+' '+R+' 0 '+large+' 1 '+pt(a1)+'Z';
+  sv+='<path class="sl" d="'+d+'" fill="var(--'+x.c.color+')" role="button" tabindex="0" data-act="pie-cat" data-id="'+esc(x.c.id)+'" aria-label="'+esc(x.c.name)+', '+pcnt+'% daripada bajet. Ketik untuk sub-kategori"/>';
+  if(f>=0.05){var am=(a0+a1)/2;lab+='<text x="'+(cx+R*0.62*Math.cos(am)).toFixed(1)+'" y="'+(cy+R*0.62*Math.sin(am)+4.5).toFixed(1)+'" text-anchor="middle">'+pcnt+'%</text>'}
+  a0=a1;
+ });
+ sv+=lab+'</svg>';
+ var h='<section class="card"><div class="card-h" style="margin-bottom:6px"><h2>Bajet mengikut kategori</h2><span class="muted" style="font-size:.8125rem">'+esc(mLabel(m))+'</span></div><div class="pie-wrap">'+sv+'<div class="pie-leg">';
+ cats.forEach(function(x){var u=pct(x.sp,x.b);
+  h+='<button type="button" data-act="pie-cat" data-id="'+esc(x.c.id)+'" style="--cc:var(--'+x.c.color+')"><i></i><span class="pn">'+esc(x.c.name)+'</span><span class="pv"><b>'+Math.round(x.b/tot*100)+'%</b> bajet · <span'+(u>100?' class="over"':'')+'>guna '+Math.round(u)+'%</span></span></button>'});
+ return h+'</div></div><p class="muted" style="font-size:.75rem;margin:8px 0 0;text-align:center">Ketik hirisan atau kategori untuk melihat sub-kategori.</p></section>';
 }
 function budgetView(){
  var m=S.month,pl=planFor(m),byS=spentBySub(m),byC=spentByCat(m),total=spentOf(m),planSum=0;
@@ -1089,6 +1127,18 @@ function renderSheet(){
   h+=fieldHtml('Nama','<input class="in" id="f-name" data-f="name" data-first maxlength="30" value="'+esc(D.name)+'">','f-name')+fieldHtml('Sasaran ('+esc(S.core.cur)+')','<input class="in" id="f-target" data-f="target" inputmode="decimal" value="'+esc(D.target)+'">','f-target');
   h+='<div class="field"><span class="lab">Akaun</span>'+chipGroup([{v:'',l:'Umum'}].concat((S.core.accts||[]).map(function(a){return {v:a.id,l:a.name}})),'acctId',acctExists(D.acctId)?D.acctId:'')+'</div>';
   h+='<div class="field"><span class="lab">Warna</span><div class="swatches">'+COLORS.map(function(c){return '<button type="button" class="sw" style="--cc:var(--'+c+')" data-act="pick" data-k="color" data-v="'+c+'" aria-pressed="'+(D.color===c)+'" aria-label="Warna '+c+'"></button>'}).join('')+'</div></div>';
+ }else if(D.type==='catpie'){
+  var PM=D.month,PC=findCat(D.id,PM),PB=PC?catBudget(PC):0,byS2=spentBySub(PM),PS=(spentByCat(PM)[D.id]||0),PU=pct(PS,PB);
+  title=PC?PC.name:'Kategori';
+  if(PC){
+   h+='<div class="muted" style="font-size:.8125rem;margin:-6px 0 12px">'+esc(mLabel(PM))+' · Bajet '+money(PB)+' · Belanja '+money(PS)+' · <b'+(PU>100?' style="color:var(--danger,#B3402B)"':'')+'>'+Math.round(PU)+'% digunakan</b></div>';
+   var subSp=0;
+   PC.subs.forEach(function(x){var sp=byS2[PC.id+'|'+x.id]||0,b=Number(x.budget)||0,share=PB>0?b/PB*100:0,u=pct(sp,b);subSp+=sp;
+    h+='<div class="subp" style="--cc:var(--'+PC.color+')"><div class="gt"><span class="gn">'+esc(x.name)+'</span><span class="gb" style="font-weight:700;white-space:nowrap">'+money(sp)+' <span class="muted" style="font-weight:500;font-size:.8125rem">/ '+money(b)+'</span></span></div><div class="bar'+(u>100?' warn':'')+'"><i style="width:'+Math.min(100,u).toFixed(1)+'%"></i></div><div class="gs"><span>% bajet anggaran: <b>'+Math.round(share)+'%</b></span><span>% bajet sebenar: <b'+(u>100?' style="color:var(--danger,#B3402B)"':'')+'>'+(b>0?Math.round(u)+'%':(sp>0?'tiada bajet':'0%'))+'</b></span></div></div>'});
+   if(PS-subSp>0.005)h+='<div class="subp"><div class="gt"><span class="gn">Lain-lain (tanpa sub-kategori)</span><span class="gb" style="font-weight:700">'+money(PS-subSp)+'</span></div></div>';
+   if(!PC.subs.length)h+='<div class="empty">Tiada sub-kategori.</div>';
+   h+='<p class="muted" style="font-size:.75rem;margin:0 0 8px">Anggaran = bahagian sub-kategori daripada bajet kategori. Sebenar = belanja berbanding bajet sub-kategori itu.</p>';
+  }
  }else if(D.type==='acct'){
   var A=acctList().find(function(x){return x.id===D.id})||{name:'Umum'},ST=acctStats(D.id);
   title=A.name;
@@ -1108,7 +1158,7 @@ function renderSheet(){
  }
  if(D.canDelete&&(D.type==='sub'||D.type==='cat'))h+='<p class="muted" style="font-size:.75rem;margin:0 0 12px">Jika dipadam, rekod belanja yang sudah ada kekal dan dikira sebagai "Tidak dalam pelan bulan ini". Bulan lain tidak terjejas.</p>';
  if(D.err)h+='<div class="err" role="alert">'+esc(D.err)+'</div>';
- h+=D.type==='acct'?'<div class="sheet-actions">'+(D.id?'<button type="button" class="btn ghost" data-act="edit-acct" data-id="'+esc(D.id)+'">Ubah akaun</button>':'')+'<button type="button" class="btn" data-act="close">Tutup</button></div>':'<div class="sheet-actions"><button type="button" class="btn" data-act="save">Simpan</button>'+(D.canDelete?'<button type="button" class="btn danger" data-act="delete" data-armed="0">Padam</button>':'')+'<button type="button" class="btn ghost" data-act="close">Batal</button></div>';
+ h+=D.type==='catpie'?'<div class="sheet-actions"><button type="button" class="btn" data-act="pie-filter" data-id="'+esc(D.id)+'">Tapis rekod kategori ini</button><button type="button" class="btn ghost" data-act="close">Tutup</button></div>':D.type==='acct'?'<div class="sheet-actions">'+(D.id?'<button type="button" class="btn ghost" data-act="edit-acct" data-id="'+esc(D.id)+'">Ubah akaun</button>':'')+'<button type="button" class="btn" data-act="close">Tutup</button></div>':'<div class="sheet-actions"><button type="button" class="btn" data-act="save">Simpan</button>'+(D.canDelete?'<button type="button" class="btn danger" data-act="delete" data-armed="0">Padam</button>':'')+'<button type="button" class="btn ghost" data-act="close">Batal</button></div>';
  s.innerHTML='<div class="sheet-h"><h2 id="sheet-title">'+title+'</h2><button type="button" class="iconbtn" data-act="close" aria-label="Tutup">'+ic('x',20)+'</button></div>'+h;
 }
 function bmOptions(date,bm){
@@ -1235,7 +1285,7 @@ document.addEventListener('scroll',function(e){
  S.acctIdx=best;var dots=document.querySelectorAll('#adots i');for(var j=0;j<dots.length;j++)dots[j].className=j===best?'on':'';
 },true);
 document.addEventListener('keydown',function(e){
- var t=e.target;if(t&&t.classList&&t.classList.contains('acard')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();t.click()}
+ var t=e.target;if(t&&t.classList&&(t.classList.contains('acard')||t.classList.contains('sl'))&&(e.key==='Enter'||e.key===' ')){e.preventDefault();t.dispatchEvent(new MouseEvent('click',{bubbles:true}))}
 });
 document.addEventListener('click',function(e){
  var b=e.target.closest('[data-act]');
@@ -1266,6 +1316,8 @@ document.addEventListener('click',function(e){
   case 'edit-acct':{var ea=(S.core.accts||[]).find(function(x){return x.id===ds.id});if(ea)openSheet({type:'acct-edit',id:ea.id,name:ea.name,color:ea.color,pat:ea.pat||0,img:IMGS[ea.id]||null,canDelete:true});break}
   case 'acct-add':{var bk={type:'acct',id:D?D.id:''};openSav(null,ds.kind);D.goalId=ds.id;D.back=bk;renderSheet();break}
   case 'acct-edit-goal':{var bk2={type:'acct',id:D?D.id:''},g2=findGoal(ds.id);if(g2){openSheet({type:'goal',id:g2.id,name:g2.name,target:String(g2.target||0),color:g2.color,acctId:g2.acctId||'',canDelete:true,back:bk2})}break}
+  case 'pie-cat':openSheet({type:'catpie',id:ds.id,month:S.month});break;
+  case 'pie-filter':S.finFilter=ds.id;closeSheet();render();var tl=document.getElementById('txlist');if(tl)tl.scrollIntoView({behavior:'smooth',block:'start'});break;
   case 'img-clear':collect();D.img=null;renderSheet();break;
   case 'goal-pick':{S.savFilter=ds.id;S.savType='all';closeSheet();render();var rs=document.getElementById('savrecs');if(rs)rs.scrollIntoView({behavior:'smooth',block:'start'});break}
   case 'add-goal':openSheet({type:'goal',acctId:'',name:'',target:'',color:COLORS[S.core.goals.length%COLORS.length]});break;

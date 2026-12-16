@@ -251,6 +251,21 @@ button{cursor:pointer}
 .goalcard .gn{font-weight:700;overflow-wrap:anywhere}
 .goalcard .gb{font-family:var(--font-display);font-weight:700;font-size:1.25rem}
 .goalcard .gs{font-size:.75rem;color:var(--ink-2);display:flex;justify-content:space-between;gap:8px}
+.dn{display:flex;align-items:center;gap:10px}
+.dn svg{flex:1 1 58%;min-width:0;max-width:320px;height:auto;overflow:visible}
+.dn .sl{cursor:pointer;stroke:var(--surface);stroke-width:1.5;transition:transform .18s,filter .18s;outline:none}
+.dn .sl:hover,.dn .sl:focus-visible,.dn .sl.hot{transform:translate(var(--tx),var(--ty));filter:drop-shadow(0 0 5px var(--cc))}
+.dn .dl{pointer-events:none;font-family:var(--font-body,inherit);font-weight:500;font-size:12.5px;fill:#fff;paint-order:stroke;stroke:rgba(0,0,0,.25);stroke-width:1.5px}
+.dn .dc{font-family:var(--font-display);fill:var(--ink);pointer-events:none}
+.dn .dcs{font-size:9.5px;fill:var(--ink-2);font-weight:500}
+.dn-leg{flex:1 1 42%;min-width:0;display:grid;gap:2px;align-content:center}
+.dn-lt{font-family:var(--font-display);font-weight:700;font-size:.9375rem;margin:0 0 4px 4px}
+.dn-leg button{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:start;text-align:left;background:transparent;border:0;padding:5px 4px;border-radius:10px;color:inherit}
+.dn-leg button:hover{background:var(--surface-2)}
+.dn-leg i{width:11px;height:11px;border-radius:99px;background:var(--cc);margin-top:4px}
+.dn-leg .pn{font-size:.8125rem;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.dn-leg small{display:block;font-size:.6875rem;font-weight:500;color:var(--ink-2)}
+.dn-leg small.over{color:var(--danger,#B3402B);font-weight:700}
 .pie-wrap{display:grid;gap:14px;justify-items:center}
 .pie-wrap svg{width:100%;max-width:460px;height:auto;overflow:visible}
 .pie-wrap .sl{cursor:pointer;stroke:var(--surface);stroke-width:2.5;transition:transform .15s;transform-box:fill-box;transform-origin:center}
@@ -935,32 +950,23 @@ function txListHtml(){
 function pieCard(m){
  var pl=planFor(m),byC=spentByCat(m),cats=pl.cats.map(function(c){return {c:c,b:catBudget(c),sp:byC[c.id]||0}}).filter(function(x){return x.b>0}),tot=cats.reduce(function(a,x){return a+x.b},0);
  if(!cats.length)return '';
- var W=360,H=260,cx=180,cy=130,R0=82,a0=-Math.PI/2,defs='',sl='',lab='',dots='',co=[];
+ var cx=100,cy=100,R=96,r=40,a0=-Math.PI/2,sl='',lab='',leg='';
  function n0(v){return Math.round(v).toLocaleString('en-US')}
- cats.forEach(function(x,i){
-  var f=x.b/tot,u=pct(x.sp,x.b),r=R0*(0.62+0.38*Math.min(u/100,1.4)),a1=a0+f*Math.PI*2*(f>=0.9999?0.9999:1),am=(a0+a1)/2,
-   ox=cx+6*Math.cos(am),oy=cy+6*Math.sin(am),large=f>0.5?1:0,pcnt=Math.round(f*100);
-  function P(rr,a){return (ox+rr*Math.cos(a)).toFixed(1)+' '+(oy+rr*Math.sin(a)).toFixed(1)}
-  defs+='<linearGradient id="pg'+i+'" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--'+x.c.color+')"/><stop offset="1" style="stop-color:var(--'+x.c.color+');stop-opacity:.6"/></linearGradient>';
-  sl+='<path class="sl" d="M'+ox.toFixed(1)+' '+oy.toFixed(1)+'L'+P(r,a0)+'A'+r.toFixed(1)+' '+r.toFixed(1)+' 0 '+large+' 1 '+P(r,a1)+'Z" fill="url(#pg'+i+')" role="button" tabindex="0" data-act="pie-cat" data-id="'+esc(x.c.id)+'" aria-label="'+esc(x.c.name)+', '+pcnt+'% daripada bajet. Ketik untuk sub-kategori"/>';
-  if(f>=0.05)lab+='<text class="pl" x="'+(ox+r*0.42*Math.cos(am)).toFixed(1)+'" y="'+(oy+r*0.42*Math.sin(am)+4.5).toFixed(1)+'" text-anchor="middle">'+pcnt+'%</text>';
-  var axp=ox+r*0.86*Math.cos(am),ayp=oy+r*0.86*Math.sin(am);
-  dots+='<circle cx="'+axp.toFixed(1)+'" cy="'+ayp.toFixed(1)+'" r="4.5" fill="#fff" stroke="var(--'+x.c.color+')" stroke-width="2.5" style="pointer-events:none"/>';
-  co.push({side:Math.cos(am)>=-0.001?1:-1,ex:ox+(r+8)*Math.cos(am),ey:oy+(r+8)*Math.sin(am),ax:axp,ay:ayp,x:x,u:u,pc:pcnt,f:f});
+ cats.forEach(function(x){
+  var f=x.b/tot,u=pct(x.sp,x.b),a1=a0+f*Math.PI*2*(f>=0.9999?0.9999:1),am=(a0+a1)/2,large=f>0.5?1:0,
+   hot=u>100;
+  function P(rr,a){return (cx+rr*Math.cos(a)).toFixed(2)+' '+(cy+rr*Math.sin(a)).toFixed(2)}
+  sl+='<path class="sl'+(hot?' hot':'')+'" d="M'+P(R,a0)+'A'+R+' '+R+' 0 '+large+' 1 '+P(R,a1)+'L'+P(r,a1)+'A'+r+' '+r+' 0 '+large+' 0 '+P(r,a0)+'Z" fill="var(--'+x.c.color+')" style="--cc:var(--'+x.c.color+');--tx:'+(5*Math.cos(am)).toFixed(1)+'px;--ty:'+(5*Math.sin(am)).toFixed(1)+'px" role="button" tabindex="0" data-act="pie-cat" data-id="'+esc(x.c.id)+'" aria-label="'+esc(x.c.name)+', '+(f*100).toFixed(1)+'% daripada bajet, guna '+Math.round(u)+'%. Ketik untuk sub-kategori"/>';
+  if(f>=0.05){
+   var rm=(R+r)/2,lx=cx+rm*Math.cos(am),ly=cy+rm*Math.sin(am),deg=am*180/Math.PI;if(Math.cos(am)<0)deg+=180;
+   lab+='<text class="dl" x="'+lx.toFixed(1)+'" y="'+ly.toFixed(1)+'" dy=".35em" text-anchor="middle" transform="rotate('+deg.toFixed(1)+' '+lx.toFixed(1)+' '+ly.toFixed(1)+')">'+(f*100).toFixed(1)+'%</text>';
+  }
+  leg+='<button type="button" data-act="pie-cat" data-id="'+esc(x.c.id)+'" style="--cc:var(--'+x.c.color+')"><i></i><span class="pn">'+esc(x.c.name)+'<small'+(u>100?' class="over"':'')+'>guna '+Math.round(u)+'%</small></span></button>';
   a0=a1;
  });
- var lines='',texts='',GAP=44;
- [1,-1].forEach(function(sd){
-  var g=co.filter(function(k){return k.side===sd}).sort(function(p,q){return p.ey-q.ey}),k;
-  for(k=0;k<g.length;k++){g[k].ly=Math.max(g[k].ey,k?g[k-1].ly+GAP:20)}
-  for(k=g.length-1;k>=0;k--){var mx=k===g.length-1?H-30:g[k+1].ly-GAP;if(g[k].ly>mx)g[k].ly=mx}
-  g.forEach(function(q){
-   var xe=sd>0?281:79,tx=sd>0?xe+4:xe-4,an=sd>0?'start':'end',nm=q.x.c.name.length>12?q.x.c.name.slice(0,11)+'…':q.x.c.name;
-   lines+='<polyline class="ln" points="'+q.ax.toFixed(1)+','+q.ay.toFixed(1)+' '+q.ex.toFixed(1)+','+q.ey.toFixed(1)+' '+xe+','+q.ly.toFixed(1)+'"/>';
-   texts+='<g class="co" role="button" tabindex="0" data-act="pie-cat" data-id="'+esc(q.x.c.id)+'" aria-label="'+esc(q.x.c.name)+', belanja RM '+n0(q.x.sp)+', guna '+Math.round(q.u)+'% daripada bajet"><text class="cn" x="'+tx+'" y="'+(q.ly-8).toFixed(1)+'" text-anchor="'+an+'">'+esc(nm)+(q.f<0.05?' ('+q.pc+'%)':'')+'</text><text class="cv" x="'+tx+'" y="'+(q.ly+5).toFixed(1)+'" text-anchor="'+an+'">RM '+n0(q.x.sp)+'</text><text class="cv'+(q.u>100?' over':'')+'" x="'+tx+'" y="'+(q.ly+18).toFixed(1)+'" text-anchor="'+an+'">guna '+Math.round(q.u)+'%</text></g>'});
- });
- var sv='<svg viewBox="0 0 '+W+' '+H+'" role="group" aria-label="Carta pie bajet mengikut kategori '+esc(mLabel(m))+'"><defs>'+defs+'</defs>'+lines+sl+lab+dots+texts+'</svg>';
- return '<section class="card"><div class="card-h" style="margin-bottom:6px"><h2>Bajet mengikut kategori</h2><span class="muted" style="font-size:.8125rem">'+esc(mLabel(m))+'</span></div><div class="pie-wrap">'+sv+'</div><p class="muted" style="font-size:.75rem;margin:8px 0 0;text-align:center">Sudut = bahagian bajet. Panjang hirisan = % bajet digunakan. Ketik hirisan atau nama untuk sub-kategori.</p></section>';
+ var tl='RM '+n0(tot),centre='<text class="dc dcs" x="100" y="93" text-anchor="middle">Bajet</text><text class="dc" x="100" y="109" text-anchor="middle" style="font-weight:700;font-size:'+(tl.length>10?11:13.5)+'px">'+tl+'</text>';
+ var sv='<svg viewBox="-8 -8 216 216" role="group" aria-label="Carta donut bajet mengikut kategori '+esc(mLabel(m))+'">'+sl+lab+centre+'</svg>';
+ return '<section class="card"><div class="card-h" style="margin-bottom:6px"><h2>Bajet mengikut kategori</h2><span class="muted" style="font-size:.8125rem">'+esc(mLabel(m))+'</span></div><div class="dn">'+sv+'<div class="dn-leg"><div class="dn-lt">Kategori</div>'+leg+'</div></div><p class="muted" style="font-size:.75rem;margin:8px 0 0;text-align:center">Peratus pada donut = bahagian bajet. Hirisan bercahaya = bajet kategori itu sudah melebihi. Ketik hirisan atau nama untuk sub-kategori.</p></section>';
 }
 /* ===== kalkulator ===== */
 function calcTok(e){

@@ -514,7 +514,7 @@ function genDemo(){
 var LS='kantung-hijau-pwa-v1',LS_THEME='kantung-hijau-tema',LS_IMG='kantung-hijau-gambar',IMGS={};
 try{IMGS=JSON.parse(localStorage.getItem(LS_IMG)||'{}')||{}}catch(e){IMGS={}}
 function saveImgs(){try{localStorage.setItem(LS_IMG,JSON.stringify(IMGS));return true}catch(e){return false}}
-var S={tab:'dash',month:monthOf(todayStr()),finView:'rekod',finFilter:'all',finQ:'',savFilter:'all',savMonth:monthOf(todayStr()),savType:'all',acctIdx:0,core:defaultCore(),tx:[],sav:[],plans:{},out:{tx:{},sav:{},plan:{},core:false},meta:{url:'',token:'',since:0,last:0},theme:'auto'};
+var S={tab:'dash',month:monthOf(todayStr()),finView:'rekod',finFilter:'all',finQ:'',savFilter:'all',savAcct:'all',savMonth:monthOf(todayStr()),savType:'all',acctIdx:0,core:defaultCore(),tx:[],sav:[],plans:{},out:{tx:{},sav:{},plan:{},core:false},meta:{url:'',token:'',since:0,last:0},theme:'auto'};
 var syncing=false,syncQueued=false,syncTimer=null,lastErr='',deferredInstall=null;
 
 (function loadLocal(){
@@ -1065,16 +1065,18 @@ function viewSav(){
   '<div class="hero-actions"><button type="button" class="btn hero-btn" data-act="add-sav" data-kind="masuk">'+ic('down',18)+'Simpanan masuk</button><button type="button" class="btn hero-ghost" data-act="add-sav" data-kind="keluar">'+ic('up',18)+'Simpanan keluar</button></div></section>';
  h+=acctCarousel();
  h+='<section class="card"><div class="card-h"><h2>Baki simpanan bulanan</h2></div><div class="chart" id="savtrend"></div></section>';
- var chips='<button type="button" class="chip" data-act="sav-filter" data-v="all" aria-pressed="'+(S.savFilter==='all')+'">Semua</button>';
- S.core.goals.forEach(function(g){chips+='<button type="button" class="chip" data-act="sav-filter" data-v="'+g.id+'" aria-pressed="'+(S.savFilter===g.id&&S.savType==='all')+'">'+esc(g.name)+'</button>'});
  var all=S.savMonth==='all',sm=S.savMonth,smLabel=all?'Semua bulan':MON[Number(sm.slice(5,7))-1]+' '+sm.slice(0,4);
- var gf=S.savType==='all'?S.savFilter:'all';
- var base=S.sav.filter(function(s){return (gf==='all'||s.goalId===gf)&&(all||monthOf(s.date)===sm)});
+ var accs=acctList(),aSel=S.savAcct,aIds=null;
+ if(aSel!=='all'){var ak=aSel==='_u'?'':aSel;if(!accs.some(function(x){return x.id===ak})){aSel='all';S.savAcct='all'}else aIds=goalsOf(ak).map(function(g){return g.id})}
+ var gList=aIds?S.core.goals.filter(function(g){return aIds.indexOf(g.id)>=0}):S.core.goals;
+ if(S.savFilter!=='all'&&!gList.some(function(g){return g.id===S.savFilter}))S.savFilter='all';
+ var gf=S.savFilter;
+ var base=S.sav.filter(function(s){return (!aIds||aIds.indexOf(s.goalId)>=0)&&(gf==='all'||s.goalId===gf)&&(all||monthOf(s.date)===sm)});
  var sIn=0,sOut=0;base.forEach(function(s){if(s.kind==='masuk')sIn+=s.amount;else sOut+=s.amount});
  var list=base.filter(function(s){return S.savType==='all'||s.kind===S.savType}).sort(sortTx);
  var maxM=addMonths(monthOf(todayStr()),2);
  var stp='<div class="stepper" role="group" aria-label="Pilih bulan rekod simpanan"><button type="button" data-act="smprev" aria-label="Bulan sebelum"'+(all?' disabled':'')+'>'+ic('left',20)+'</button><span>'+smLabel+'</span><button type="button" data-act="smnext" aria-label="Bulan seterusnya"'+(all||sm>=maxM?' disabled':'')+'>'+ic('right',20)+'</button></div>';
- h+='<section class="card" id="savrecs"><div class="card-h" style="flex-wrap:wrap"><h2>Rekod masuk dan keluar</h2>'+stp+'</div><div class="chips">'+chips+'</div><div class="chips"><button type="button" class="chip" data-act="sm-all" aria-pressed="'+all+'">Semua bulan</button><select class="in" id="sav-type" aria-label="Jenis rekod" style="width:auto;min-height:0;padding:6px 12px;border-radius:999px;font-weight:600"><option value="all"'+(S.savType==='all'?' selected':'')+'>Semua jenis</option><option value="masuk"'+(S.savType==='masuk'?' selected':'')+'>Masuk sahaja</option><option value="keluar"'+(S.savType==='keluar'?' selected':'')+'>Keluar sahaja</option></select></div>';
+ h+='<section class="card" id="savrecs"><div class="card-h" style="flex-wrap:wrap"><h2>Rekod masuk dan keluar</h2></div><div style="margin-bottom:8px">'+stp+'</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px;align-items:center"><select class="in" id="sav-acct" aria-label="Akaun" style="width:100%;min-width:0;min-height:0;padding:8px 22px 8px 10px;border-radius:999px;font-weight:600;font-size:.78rem;text-overflow:ellipsis"><option value="all"'+(aSel==='all'?' selected':'')+'>Semua akaun</option>'+accs.map(function(x){var v=x.id||'_u';return '<option value="'+esc(v)+'"'+(aSel===v?' selected':'')+'>'+esc(x.name)+'</option>'}).join('')+'</select><select class="in" id="sav-goal" aria-label="Matlamat" style="width:100%;min-width:0;min-height:0;padding:8px 22px 8px 10px;border-radius:999px;font-weight:600;font-size:.78rem;text-overflow:ellipsis"><option value="all"'+(gf==='all'?' selected':'')+'>Semua matlamat</option>'+gList.map(function(g){return '<option value="'+esc(g.id)+'"'+(gf===g.id?' selected':'')+'>'+esc(g.name)+'</option>'}).join('')+'</select><select class="in" id="sav-type" aria-label="Jenis rekod" style="width:100%;min-width:0;min-height:0;padding:8px 22px 8px 10px;border-radius:999px;font-weight:600;font-size:.78rem;text-overflow:ellipsis"><option value="all"'+(S.savType==='all'?' selected':'')+'>Semua jenis</option><option value="masuk"'+(S.savType==='masuk'?' selected':'')+'>Masuk sahaja</option><option value="keluar"'+(S.savType==='keluar'?' selected':'')+'>Keluar sahaja</option></select><button type="button" class="chip" data-act="sm-all" aria-pressed="'+all+'" style="width:100%;justify-content:center;min-height:38px">Semua bulan</button></div>';
  h+='<div class="tiles" style="margin:4px 0 10px;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"><div class="tile" style="padding:10px 12px"><div class="k">Masuk</div><div class="v" style="font-size:1rem">+'+money(sIn)+'</div></div><div class="tile" style="padding:10px 12px"><div class="k">Keluar</div><div class="v" style="font-size:1rem">-'+money(sOut)+'</div></div><div class="tile" style="padding:10px 12px"><div class="k">Bersih</div><div class="v" style="font-size:1rem">'+(sIn-sOut<0?'-':'')+money(Math.abs(sIn-sOut))+'</div></div></div>';
  if(!list.length)h+='<div class="empty">Tiada rekod '+(S.savType==='masuk'?'masuk ':S.savType==='keluar'?'keluar ':'simpanan ')+(all?'lagi':'bagi '+smLabel)+'.</div>';
  var cur='';
@@ -1439,7 +1441,7 @@ document.addEventListener('click',function(e){
   case 'pie-cat':openSheet({type:'catpie',id:ds.id,month:S.month});break;
   case 'pie-filter':S.finFilter=ds.id;closeSheet();render();var tl=document.getElementById('txlist');if(tl)tl.scrollIntoView({behavior:'smooth',block:'start'});break;
   case 'img-clear':collect();D.img=null;renderSheet();break;
-  case 'goal-pick':{S.savFilter=ds.id;S.savType='all';closeSheet();render();var rs=document.getElementById('savrecs');if(rs)rs.scrollIntoView({behavior:'smooth',block:'start'});break}
+  case 'goal-pick':{S.savFilter=ds.id;S.savType='all';var gp=findGoal(ds.id);S.savAcct=gp&&acctExists(gp.acctId)?gp.acctId:(gp?'_u':'all');closeSheet();render();var rs=document.getElementById('savrecs');if(rs)rs.scrollIntoView({behavior:'smooth',block:'start'});break}
   case 'add-goal':openSheet({type:'goal',acctId:'',name:'',target:'',color:COLORS[S.core.goals.length%COLORS.length]});break;
   case 'theme':S.theme=ds.v;try{localStorage.setItem(LS_THEME,S.theme)}catch(x){}applyTheme();render();break;
   case 'export':exportCsv();break;
@@ -1479,6 +1481,8 @@ document.addEventListener('change',function(e){
   };im.onerror=function(){if(D){D.err='Gambar tidak dapat dibaca.';renderSheet()}};im.src=fr.result};
   fr.readAsDataURL(t.files[0]);return}
  if(t&&t.id==='sav-type'){S.savType=t.value;render();return}
+ if(t&&t.id==='sav-acct'){S.savAcct=t.value;render();return}
+ if(t&&t.id==='sav-goal'){S.savFilter=t.value;render();return}
  if(!t||!D||D.type!=='tx')return;
  if(t.id==='f-date'||t.id==='f-bm'){
   collect();

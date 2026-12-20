@@ -785,6 +785,7 @@ function catBudget(c){return c.subs.reduce(function(a,s){return a+(Number(s.budg
 function spentBySub(m){var o={};monthTx(m).forEach(function(t){if(t.kind!=='belanja')return;var k=t.catId+'|'+t.subId;o[k]=(o[k]||0)+t.amount});return o}
 function spentByCat(m){var o={};monthTx(m).forEach(function(t){if(t.kind!=='belanja')return;var k=t.catId||'';o[k]=(o[k]||0)+t.amount});return o}
 function acctExists(id){return !!id&&(S.core.accts||[]).some(function(a){return a.id===id})}
+function isXfer(r){return /^Pindahan (ke|dari) /.test(r.note||'')}
 function acctOfGoal(g){var a=g&&acctExists(g.acctId)?S.core.accts.find(function(x){return x.id===g.acctId}):null;return a||{id:'',name:'Umum',color:'c5'}}
 function acctList(){
  var l=(S.core.accts||[]).slice(),orphan=S.core.goals.some(function(g){return !acctExists(g.acctId)});
@@ -1072,12 +1073,13 @@ function viewSav(){
  if(S.savFilter!=='all'&&!gList.some(function(g){return g.id===S.savFilter}))S.savFilter='all';
  var gf=S.savFilter;
  var base=S.sav.filter(function(s){return (!aIds||aIds.indexOf(s.goalId)>=0)&&(gf==='all'||s.goalId===gf)&&(all||monthOf(s.date)===sm)});
- var sIn=0,sOut=0;base.forEach(function(s){if(s.kind==='masuk')sIn+=s.amount;else sOut+=s.amount});
+ var sIn=0,sOut=0;var nx=0;base.forEach(function(s){if(isXfer(s)){nx++;return}if(s.kind==='masuk')sIn+=s.amount;else sOut+=s.amount});
  var list=base.filter(function(s){return S.savType==='all'||s.kind===S.savType}).sort(sortTx);
  var maxM=addMonths(monthOf(todayStr()),2);
  var stp='<div class="stepper" role="group" aria-label="Pilih bulan rekod simpanan"><button type="button" data-act="smprev" aria-label="Bulan sebelum"'+(all?' disabled':'')+'>'+ic('left',20)+'</button><span>'+smLabel+'</span><button type="button" data-act="smnext" aria-label="Bulan seterusnya"'+(all||sm>=maxM?' disabled':'')+'>'+ic('right',20)+'</button></div>';
- h+='<section class="card" id="savrecs"><div class="card-h" style="flex-wrap:wrap"><h2>Rekod masuk dan keluar</h2></div><div style="margin-bottom:8px">'+stp+'</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px;align-items:center"><select class="in" id="sav-acct" aria-label="Akaun" style="width:100%;min-width:0;min-height:0;padding:8px 22px 8px 10px;border-radius:999px;font-weight:600;font-size:.78rem;text-overflow:ellipsis"><option value="all"'+(aSel==='all'?' selected':'')+'>Semua akaun</option>'+accs.map(function(x){var v=x.id||'_u';return '<option value="'+esc(v)+'"'+(aSel===v?' selected':'')+'>'+esc(x.name)+'</option>'}).join('')+'</select><select class="in" id="sav-goal" aria-label="Matlamat" style="width:100%;min-width:0;min-height:0;padding:8px 22px 8px 10px;border-radius:999px;font-weight:600;font-size:.78rem;text-overflow:ellipsis"><option value="all"'+(gf==='all'?' selected':'')+'>Semua matlamat</option>'+gList.map(function(g){return '<option value="'+esc(g.id)+'"'+(gf===g.id?' selected':'')+'>'+esc(g.name)+'</option>'}).join('')+'</select><select class="in" id="sav-type" aria-label="Jenis rekod" style="width:100%;min-width:0;min-height:0;padding:8px 22px 8px 10px;border-radius:999px;font-weight:600;font-size:.78rem;text-overflow:ellipsis"><option value="all"'+(S.savType==='all'?' selected':'')+'>Semua jenis</option><option value="masuk"'+(S.savType==='masuk'?' selected':'')+'>Masuk sahaja</option><option value="keluar"'+(S.savType==='keluar'?' selected':'')+'>Keluar sahaja</option></select><button type="button" class="chip" data-act="sm-all" aria-pressed="'+all+'" style="width:100%;justify-content:center;min-height:38px">Semua bulan</button></div>';
+ h+='<section class="card" id="savrecs"><div class="card-h" style="flex-wrap:wrap"><h2>Rekod masuk dan keluar</h2><button type="button" class="btn sm ghost" data-act="open-xfer" aria-label="Pindah antara matlamat"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>Pindah</button></div><div style="margin-bottom:8px">'+stp+'</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px;align-items:center"><select class="in" id="sav-acct" aria-label="Akaun" style="width:100%;min-width:0;min-height:0;padding:8px 22px 8px 10px;border-radius:999px;font-weight:600;font-size:.78rem;text-overflow:ellipsis"><option value="all"'+(aSel==='all'?' selected':'')+'>Semua akaun</option>'+accs.map(function(x){var v=x.id||'_u';return '<option value="'+esc(v)+'"'+(aSel===v?' selected':'')+'>'+esc(x.name)+'</option>'}).join('')+'</select><select class="in" id="sav-goal" aria-label="Matlamat" style="width:100%;min-width:0;min-height:0;padding:8px 22px 8px 10px;border-radius:999px;font-weight:600;font-size:.78rem;text-overflow:ellipsis"><option value="all"'+(gf==='all'?' selected':'')+'>Semua matlamat</option>'+gList.map(function(g){return '<option value="'+esc(g.id)+'"'+(gf===g.id?' selected':'')+'>'+esc(g.name)+'</option>'}).join('')+'</select><select class="in" id="sav-type" aria-label="Jenis rekod" style="width:100%;min-width:0;min-height:0;padding:8px 22px 8px 10px;border-radius:999px;font-weight:600;font-size:.78rem;text-overflow:ellipsis"><option value="all"'+(S.savType==='all'?' selected':'')+'>Semua jenis</option><option value="masuk"'+(S.savType==='masuk'?' selected':'')+'>Masuk sahaja</option><option value="keluar"'+(S.savType==='keluar'?' selected':'')+'>Keluar sahaja</option></select><button type="button" class="chip" data-act="sm-all" aria-pressed="'+all+'" style="width:100%;justify-content:center;min-height:38px">Semua bulan</button></div>';
  h+='<div class="tiles" style="margin:4px 0 10px;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"><div class="tile" style="padding:10px 12px"><div class="k">Masuk</div><div class="v" style="font-size:1rem">+'+money(sIn)+'</div></div><div class="tile" style="padding:10px 12px"><div class="k">Keluar</div><div class="v" style="font-size:1rem">-'+money(sOut)+'</div></div><div class="tile" style="padding:10px 12px"><div class="k">Bersih</div><div class="v" style="font-size:1rem">'+(sIn-sOut<0?'-':'')+money(Math.abs(sIn-sOut))+'</div></div></div>';
+ if(nx)h+='<p class="muted" style="font-size:.75rem;margin:-4px 0 10px">Tidak termasuk '+nx+' rekod pindahan antara matlamat.</p>';
  if(!list.length)h+='<div class="empty">Tiada rekod '+(S.savType==='masuk'?'masuk ':S.savType==='keluar'?'keluar ':'simpanan ')+(all?'lagi':'bagi '+smLabel)+'.</div>';
  var cur='';
  list.slice(0,80).forEach(function(s){
@@ -1183,7 +1185,7 @@ function closeSheet(){$('#bd').hidden=true;D=null;if(lastFocus&&lastFocus.focus)
 function collect(){
  if(!D)return;
  var s=$('#sheet');
- ['amount','date','note','name','budget','target','bm','src'].forEach(function(k){var el=s.querySelector('[data-f="'+k+'"]');if(el)D[k]=el.value});
+ ['amount','date','note','name','budget','target','bm','src','from','to'].forEach(function(k){var el=s.querySelector('[data-f="'+k+'"]');if(el)D[k]=el.value});
  var sub=s.querySelector('[data-f="subId"]');if(sub)D.subId=sub.value;
 }
 function chipGroup(items,key,sel){return '<div class="chips wrap">'+items.map(function(i){return '<button type="button" class="chip" data-act="pick" data-k="'+key+'" data-v="'+esc(i.v)+'" aria-pressed="'+(sel===i.v)+'">'+esc(i.l)+'</button>'}).join('')+'</div>'}
@@ -1215,6 +1217,17 @@ function renderSheet(){
   h+=fieldHtml('Jumlah ('+esc(S.core.cur)+')','<input class="in amount-in" id="f-amount" data-f="amount" data-first inputmode="decimal" placeholder="0.00" value="'+esc(D.amount)+'">','f-amount');
   h+='<div class="field"><span class="lab">Matlamat</span>'+(S.core.goals.length?chipGroup(S.core.goals.map(function(g){return {v:g.id,l:g.name+' ('+money(goalBalance(g.id,D.id))+')'}}),'goalId',D.goalId):'<div class="muted">Tambah matlamat di Tetapan dahulu.</div>')+'</div>';
   h+='<div class="two">'+fieldHtml('Tarikh','<input class="in" id="f-date" data-f="date" type="date" value="'+esc(D.date)+'">','f-date')+fieldHtml('Catatan (pilihan)','<input class="in" id="f-note" data-f="note" maxlength="60" value="'+esc(D.note)+'">','f-note')+'</div>';
+ }else if(D.type==='xfer'){
+  title='Pindah antara matlamat';
+  var XO=function(sel){return S.core.goals.map(function(g){return '<option value="'+esc(g.id)+'"'+(sel===g.id?' selected':'')+'>'+esc(g.name)+' · '+esc(acctOfGoal(g).name)+' ('+money(goalBalance(g.id))+')</option>'}).join('')};
+  if(S.core.goals.length<2)h+='<div class="empty">Perlu sekurang-kurangnya dua matlamat untuk membuat pindahan.</div>';
+  else{
+   h+=fieldHtml('Dari matlamat','<select class="in" id="f-from" data-f="from">'+XO(D.from)+'</select>','f-from');
+   h+=fieldHtml('Ke matlamat','<select class="in" id="f-to" data-f="to">'+XO(D.to)+'</select>','f-to');
+   h+=fieldHtml('Jumlah ('+esc(S.core.cur)+')','<input class="in amount-in" id="f-amount" data-f="amount" data-first inputmode="decimal" placeholder="0.00" value="'+esc(D.amount)+'">','f-amount');
+   h+='<div class="two">'+fieldHtml('Tarikh','<input class="in" id="f-date" data-f="date" type="date" value="'+esc(D.date)+'">','f-date')+fieldHtml('Catatan (pilihan)','<input class="in" id="f-note" data-f="note" maxlength="40" value="'+esc(D.note)+'">','f-note')+'</div>';
+   h+='<p class="muted" style="font-size:.75rem;margin:0 0 8px">Dua rekod dicipta serentak: Keluar daripada matlamat asal dan Masuk ke matlamat destinasi. Rekod ini ditanda "Pindahan" dan tidak dikira dalam jumlah Masuk/Keluar.</p>';
+  }
  }else if(D.type==='sub'){
   title=D.subId?'Ubah sub-kategori':'Sub-kategori baharu';
   var pc=planCat(D.m,D.catId);
@@ -1325,6 +1338,20 @@ function saveSheet(){
   var r={id:d.id||uid(),kind:d.kind,date:d.date,goalId:d.goalId,amount:a,note:(d.note||'').trim()};
   if(o){S.sav[S.sav.indexOf(o)]=r}else S.sav.push(r);markRec('sav',r);if(S.savMonth!=='all')S.savMonth=monthOf(r.date);
   var bk=d.back;closeSheet();render();toast(o?'Rekod dikemas kini':'Rekod disimpan');if(bk)openSheet(bk);
+ }else if(d.type==='xfer'){
+  a=parseAmt(d.amount);
+  var gA=findGoal(d.from),gB=findGoal(d.to);
+  if(!gA||!gB)return fail('Pilih matlamat asal dan destinasi.');
+  if(gA.id===gB.id)return fail('Matlamat asal dan destinasi mesti berbeza.');
+  if(!(a>0))return fail('Masukkan jumlah yang lebih daripada sifar.');
+  if(!validDate(d.date))return fail('Pilih tarikh yang sah.');
+  if(a>goalBalance(gA.id)+0.001)return fail('Baki '+gA.name+' tidak mencukupi untuk pindahan ini.');
+  var xn=(d.note||'').trim(),xs=xn?' · '+xn:'';
+  var rOut={id:uid(),kind:'keluar',date:d.date,goalId:gA.id,amount:a,note:('Pindahan ke '+gB.name+' ('+acctOfGoal(gB).name+')'+xs).slice(0,120)};
+  var rIn={id:uid(),kind:'masuk',date:d.date,goalId:gB.id,amount:a,note:('Pindahan dari '+gA.name+' ('+acctOfGoal(gA).name+')'+xs).slice(0,120)};
+  S.sav.push(rOut);markRec('sav',rOut);S.sav.push(rIn);markRec('sav',rIn);
+  if(S.savMonth!=='all')S.savMonth=monthOf(d.date);
+  closeSheet();render();toast('Pindahan direkodkan');
  }else if(d.type==='sub'){
   var nm=(d.name||'').trim(),b=d.budget===''?0:parseAmt(d.budget);
   if(!nm)return fail('Isi nama sub-kategori.');
@@ -1435,6 +1462,7 @@ document.addEventListener('click',function(e){
   case 'edit-acct':{var ea=(S.core.accts||[]).find(function(x){return x.id===ds.id});if(ea)openSheet({type:'acct-edit',id:ea.id,name:ea.name,color:ea.color,pat:ea.pat||0,img:IMGS[ea.id]||null,canDelete:true});break}
   case 'acct-add':{var bk={type:'acct',id:D?D.id:''};openSav(null,ds.kind);D.goalId=ds.id;D.back=bk;renderSheet();break}
   case 'acct-edit-goal':{var bk2={type:'acct',id:D?D.id:''},g2=findGoal(ds.id);if(g2){openSheet({type:'goal',id:g2.id,name:g2.name,target:String(g2.target||0),color:g2.color,acctId:g2.acctId||'',canDelete:true,back:bk2})}break}
+  case 'open-xfer':{var xg=S.core.goals,xf=(S.savFilter!=='all'&&findGoal(S.savFilter))?S.savFilter:(xg[0]?xg[0].id:''),xt='';xg.forEach(function(g){if(!xt&&g.id!==xf)xt=g.id});openSheet({type:'xfer',from:xf,to:xt,amount:'',date:todayStr(),note:''});break}
   case 'open-calc':openSheet({type:'calc',calc:{expr:'',done:false,last:'0'}});break;
   case 'calc-key':if(D&&D.type==='calc')calcKey(ds.k);break;
   case 'calc-hist':{var ch=(S.calcHist||[])[Number(ds.i)];if(ch&&D&&D.type==='calc'){D.calc.expr=String(ch.r);D.calc.done=false;calcUpdate()}break}

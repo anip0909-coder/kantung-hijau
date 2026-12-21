@@ -602,11 +602,11 @@ function wireRec(kind,r){
   return {id:r.id,date:r.date,kind:r.kind,catId:r.catId||'',subId:r.subId||'',catName:c?c.name:(r.cn||''),subName:sb?sb.name:(r.sn||''),amount:r.amount,method:r.method||'',bm:r.bm||'',note:r.note||'',updatedAt:r.updatedAt};
  }
  var g=findGoal(r.goalId);
- return {id:r.id,date:r.date,kind:r.kind,goalId:r.goalId||'',goalName:g?g.name:'',amount:r.amount,note:r.note||'',updatedAt:r.updatedAt};
+ return {id:r.id,date:r.date,kind:r.kind,goalId:r.goalId||'',goalName:g?g.name:'',amount:r.amount,note:r.note||'',tid:r.tid||'',updatedAt:r.updatedAt};
 }
 function fromWire(kind,w){
  if(kind==='tx')return {id:w.id,kind:w.kind,date:w.date,catId:w.catId||null,subId:w.subId||null,amount:Number(w.amount)||0,method:w.method||'',bm:w.bm||'',cn:w.catName||'',sn:w.subName||'',note:w.note||'',updatedAt:Number(w.updatedAt)||0};
- return {id:w.id,kind:w.kind,date:w.date,goalId:w.goalId||null,amount:Number(w.amount)||0,note:w.note||'',updatedAt:Number(w.updatedAt)||0};
+ return {id:w.id,kind:w.kind,date:w.date,goalId:w.goalId||null,amount:Number(w.amount)||0,note:w.note||'',tid:w.tid||'',updatedAt:Number(w.updatedAt)||0};
 }
 function applyPulled(kind,w,sentMap){
  if(!w||!w.id)return false;
@@ -624,7 +624,7 @@ function applyPulled(kind,w,sentMap){
 function cleanCats(arr){
  return (Array.isArray(arr)?arr:[]).map(function(c){
   return {id:String(c.id),name:String(c.name||''),icon:ICONS[c.icon]?c.icon:'grid',color:COLORS.indexOf(c.color)>=0?c.color:'c5',
-   subs:(Array.isArray(c.subs)?c.subs:[]).map(function(x){return {id:String(x.id),name:String(x.name||''),budget:Number(x.budget)||0}})};
+   subs:(Array.isArray(c.subs)?c.subs:[]).map(function(x){var o2={id:String(x.id),name:String(x.name||''),budget:Number(x.budget)||0};if(x.goalId)o2.goalId=String(x.goalId);return o2})};
  });
 }
 function wirePlan(p){return {id:p.id,data:JSON.stringify({cats:p.cats,income:Number(p.income)||0,from:p.from||''}),updatedAt:p.updatedAt}}
@@ -789,6 +789,19 @@ function catBudget(c){return c.subs.reduce(function(a,s){return a+(Number(s.budg
 function spentBySub(m){var o={};monthTx(m).forEach(function(t){if(t.kind!=='belanja')return;var k=t.catId+'|'+t.subId;o[k]=(o[k]||0)+t.amount});return o}
 function spentByCat(m){var o={};monthTx(m).forEach(function(t){if(t.kind!=='belanja')return;var k=t.catId||'';o[k]=(o[k]||0)+t.amount});return o}
 function acctExists(id){return !!id&&(S.core.accts||[]).some(function(a){return a.id===id})}
+function isAutoSav(r){return !!(r&&(r.tid||/^a_/.test(r.id)))}
+function planSavMatch(catId,m){var c=findCat(catId,m);return !!(c&&/simpan/i.test(c.name))}
+function autoSavFor(tx){
+ var id='a_'+tx.id,ex=S.sav.find(function(x){return x.id===id}),gid=null;
+ if(tx.kind==='belanja'){var sb=findSub(tx.catId,tx.subId,effMonth(tx));if(sb&&sb.goalId&&findGoal(sb.goalId))gid=sb.goalId}
+ if(gid){
+  var r={id:id,kind:'masuk',date:tx.date,goalId:gid,amount:tx.amount,note:('Auto dari Kewangan'+(tx.note?' · '+tx.note:'')).slice(0,120),tid:tx.id};
+  if(ex)S.sav[S.sav.indexOf(ex)]=r;else S.sav.push(r);
+  markRec('sav',r);return r;
+ }
+ if(ex)markDel('sav',id);
+ return null;
+}
 function isXfer(r){return /^Pindahan (ke|dari) /.test(r.note||'')}
 function acctOfGoal(g){var a=g&&acctExists(g.acctId)?S.core.accts.find(function(x){return x.id===g.acctId}):null;return a||{id:'',name:'Umum',color:'c5'}}
 function acctList(){
@@ -1197,7 +1210,7 @@ function closeSheet(){$('#bd').hidden=true;D=null;if(lastFocus&&lastFocus.focus)
 function collect(){
  if(!D)return;
  var s=$('#sheet');
- ['amount','date','note','name','budget','target','bm','src','from','to'].forEach(function(k){var el=s.querySelector('[data-f="'+k+'"]');if(el)D[k]=el.value});
+ ['amount','date','note','name','budget','target','bm','src','from','to','goalLink'].forEach(function(k){var el=s.querySelector('[data-f="'+k+'"]');if(el)D[k]=el.value});
  var sub=s.querySelector('[data-f="subId"]');if(sub)D.subId=sub.value;
 }
 function chipGroup(items,key,sel){return '<div class="chips wrap">'+items.map(function(i){return '<button type="button" class="chip" data-act="pick" data-k="'+key+'" data-v="'+esc(i.v)+'" aria-pressed="'+(sel===i.v)+'">'+esc(i.l)+'</button>'}).join('')+'</div>'}
@@ -1245,6 +1258,9 @@ function renderSheet(){
   var pc=planCat(D.m,D.catId);
   h+='<p class="muted" style="margin:-6px 0 14px;font-size:.8125rem">Dalam kategori '+esc(pc?pc.name:'')+'. Ubahan ini hanya untuk <b>'+esc(mLabel(D.m))+'</b>.</p>';
   h+=fieldHtml('Nama','<input class="in" id="f-name" data-f="name" data-first maxlength="40" value="'+esc(D.name)+'">','f-name')+fieldHtml('Bajet bulanan ('+esc(S.core.cur)+')','<input class="in" id="f-budget" data-f="budget" inputmode="decimal" value="'+esc(D.budget)+'">','f-budget');
+  if(planSavMatch(D.catId,D.m)||D.goalLink){
+   h+=fieldHtml('Auto masuk ke matlamat simpanan','<select class="in" id="f-goallink" data-f="goalLink"><option value="">Tiada (tidak auto)</option>'+S.core.goals.map(function(g){return '<option value="'+esc(g.id)+'"'+(D.goalLink===g.id?' selected':'')+'>'+esc(g.name)+' · '+esc(acctOfGoal(g).name)+'</option>'}).join('')+'</select>','f-goallink')+'<p class="muted" style="font-size:.75rem;margin:-4px 0 8px">Setiap rekod belanja pada sub-kategori ini akan mencipta rekod Masuk dalam matlamat itu secara automatik (jumlah dan tarikh sama).</p>';
+  }
  }else if(D.type==='cat'){
   title=D.id?'Ubah kategori':'Kategori baharu';
   h+='<p class="muted" style="margin:-6px 0 14px;font-size:.8125rem">Untuk <b>'+esc(mLabel(D.m))+'</b> sahaja. Bulan lain tidak berubah.</p>';
@@ -1322,6 +1338,7 @@ function openTx(id){
 }
 function openSav(id,kind){
  var s=id?S.sav.find(function(x){return x.id===id}):null;
+ if(s&&isAutoSav(s)){toast('Rekod ini automatik daripada Kewangan. Ubah atau padam pada rekod belanja asalnya.');return}
  if(s)openSheet({type:'sav',id:s.id,kind:s.kind,amount:String(s.amount),date:s.date,goalId:s.goalId,note:s.note||'',canDelete:true});
  else{var g=(S.savFilter!=='all'&&findGoal(S.savFilter))?S.savFilter:(S.core.goals[0]?S.core.goals[0].id:null);openSheet({type:'sav',kind:kind||'masuk',amount:'',date:(S.savMonth==='all'||S.savMonth===monthOf(todayStr()))?todayStr():S.savMonth+'-01',goalId:g,note:''})}
 }
@@ -1336,7 +1353,7 @@ function saveSheet(){
   if(d.kind==='belanja'&&(!d.catId||!findSub(d.catId,d.subId,em0)))return fail('Pilih kategori dan sub-kategori.');
   var old=d.id?S.tx.find(function(x){return x.id===d.id}):null;
   var rec={id:d.id||uid(),kind:d.kind,date:d.date,catId:d.kind==='belanja'?d.catId:null,subId:d.kind==='belanja'?d.subId:null,amount:a,method:d.method||'',bm:d.kind==='belanja'?(d.bm||monthOf(d.date)):'',cn:cnm?cnm.name:'',sn:snm?snm.name:'',note:(d.note||'').trim()};
-  if(old){S.tx[S.tx.indexOf(old)]=rec}else S.tx.push(rec);markRec('tx',rec);
+  if(old){S.tx[S.tx.indexOf(old)]=rec}else S.tx.push(rec);markRec('tx',rec);autoSavFor(rec);
   if(rec.kind==='belanja'&&!S.plans[rec.bm]){ensurePlan(rec.bm);markPlan(rec.bm)}
   var em=rec.kind==='belanja'?rec.bm:monthOf(d.date);if(em<=addMonths(monthOf(todayStr()),2))S.month=em;
   closeSheet();render();toast(old?'Rekod dikemas kini':'Rekod disimpan');
@@ -1369,7 +1386,8 @@ function saveSheet(){
   if(!nm)return fail('Isi nama sub-kategori.');
   if(isNaN(b))return fail('Bajet mesti nombor.');
   var p=ensurePlan(d.m),cat=p.cats.find(function(x){return x.id===d.catId});if(!cat)return closeSheet();
-  if(d.subId){var sb=cat.subs.find(function(x){return x.id===d.subId});if(sb){sb.name=nm;sb.budget=b}}else cat.subs.push({id:uid(),name:nm,budget:b});
+  var glk=(d.goalLink&&findGoal(d.goalLink))?d.goalLink:'';
+  if(d.subId){var sb=cat.subs.find(function(x){return x.id===d.subId});if(sb){sb.name=nm;sb.budget=b;if(glk)sb.goalId=glk;else delete sb.goalId}}else{var nsb={id:uid(),name:nm,budget:b};if(glk)nsb.goalId=glk;cat.subs.push(nsb)}
   markPlan(d.m);closeSheet();render();toast('Sub-kategori disimpan untuk '+mLabel(d.m));
  }else if(d.type==='cat'){
   var n2=(d.name||'').trim();
@@ -1403,7 +1421,7 @@ function saveSheet(){
 function fail(msg){D.err=msg;renderSheet();return false}
 function deleteSheet(){
  var d=D;
- if(d.type==='tx'){markDel('tx',d.id)}
+ if(d.type==='tx'){markDel('tx',d.id);if(S.sav.some(function(x){return x.id==='a_'+d.id}))markDel('sav','a_'+d.id)}
  else if(d.type==='sav'){markDel('sav',d.id)}
  else if(d.type==='sub'){var p=ensurePlan(d.m),c=p.cats.find(function(x){return x.id===d.catId});if(c)c.subs=c.subs.filter(function(x){return x.id!==d.subId});markPlan(d.m)}
  else if(d.type==='cat'){var p3=ensurePlan(d.m);p3.cats=p3.cats.filter(function(x){return x.id!==d.id});markPlan(d.m)}
@@ -1463,8 +1481,8 @@ document.addEventListener('click',function(e){
   case 'smnext':if(S.savMonth!=='all'&&S.savMonth<addMonths(monthOf(todayStr()),2)){S.savMonth=addMonths(S.savMonth,1);render()}break;
   case 'sm-all':S.savMonth=S.savMonth==='all'?monthOf(todayStr()):'all';render();break;
   case 'sav-filter':S.savType='all';S.savFilter=(S.savFilter===ds.v&&ds.v!=='all')?'all':ds.v;render();break;
-  case 'edit-sub':{var sb=planSub(S.month,ds.cat,ds.sub);if(sb)openSheet({type:'sub',m:S.month,catId:ds.cat,subId:sb.id,name:sb.name,budget:String(sb.budget||0),canDelete:true});break}
-  case 'add-sub':openSheet({type:'sub',m:S.month,catId:ds.cat,subId:null,name:'',budget:''});break;
+  case 'edit-sub':{var sb=planSub(S.month,ds.cat,ds.sub);if(sb)openSheet({type:'sub',m:S.month,catId:ds.cat,subId:sb.id,name:sb.name,budget:String(sb.budget||0),goalLink:sb.goalId||'',canDelete:true});break}
+  case 'add-sub':openSheet({type:'sub',m:S.month,catId:ds.cat,subId:null,name:'',budget:'',goalLink:''});break;
   case 'copy-plan':openSheet({type:'copyplan',m:S.month,src:addMonths(S.month,-1)});break;
   case 'edit-cat':{var c=planCat(S.month,ds.id);if(c)openSheet({type:'cat',m:S.month,id:c.id,name:c.name,icon:c.icon,color:c.color,canDelete:true});break}
   case 'add-cat':openSheet({type:'cat',m:S.month,name:'',icon:'grid',color:COLORS[planFor(S.month).cats.length%COLORS.length]});break;
